@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Virtass – stanje usluge</title>
+<meta name="robots" content="noindex">
+<style>
+:root { --emerald: #5dbd77; --emerald-dark: #2f7a45; --emerald-tint: #d6f0d1; --rose: #bd5d73; --rose-tint: #f3d9df;
+  --amber: #c9922e; --amber-tint: #f6e7c8; --black: #131312; --line: #e4e0de; --paper: #f7f6f5; --muted: #6b6866; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--black); background: var(--paper); }
+.wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+header a { color: var(--black); font-weight: 700; font-size: 20px; text-decoration: none; }
+.langs { display: flex; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.langs button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 4px 8px; cursor: pointer; font: inherit; }
+.langs button[aria-pressed="true"] { border-color: var(--emerald-dark); color: var(--emerald-dark); font-weight: 600; }
+.banner { border-radius: 10px; padding: 16px 20px; font-size: 18px; font-weight: 600; margin-bottom: 24px; }
+.banner.ok { background: var(--emerald-tint); color: var(--emerald-dark); }
+.banner.down { background: var(--rose-tint); color: #7a2a3c; }
+.banner.stale { background: var(--amber-tint); color: #6b4a10; }
+.banner small { display: block; font-weight: 400; font-size: 14px; margin-top: 4px; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
+.part { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.part:last-child { border-bottom: 0; }
+.row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.state { font-weight: 600; }
+.state.up { color: var(--emerald-dark); }
+.state.down { color: var(--rose); }
+.bars { display: flex; gap: 2px; height: 28px; margin-top: 8px; }
+.bars span { flex: 1; border-radius: 2px; background: var(--line); }
+.bars span.g { background: var(--emerald); }
+.bars span.a { background: var(--amber); }
+.bars span.r { background: var(--rose); }
+.scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+ul.outages { list-style: none; margin: 0; padding: 0; }
+ul.outages li { padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+ul.outages li:last-child { border-bottom: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+footer { margin-top: 24px; font-size: 14px; color: var(--muted); }
+footer a { color: var(--emerald-dark); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<a href="https://virtass.eu/">Virtass</a>
+<ul class="langs" aria-label="Jezik"><li><button data-l="hr">HR</button></li><li><button data-l="en">EN</button></li><li><button data-l="de">DE</button></li></ul>
+</header>
+<main>
+<div id="banner" class="banner stale" role="status">…</div>
+<section id="parts" aria-labelledby="h-parts"><h2 id="h-parts"></h2></section>
+<section aria-labelledby="h-outages"><h2 id="h-outages"></h2><ul class="outages" id="outages"></ul></section>
+</main>
+<footer><p id="note"></p></footer>
+</div>
+<script>
+"use strict";
+const T = {
+  hr: { title: "Virtass – stanje usluge", ok: "Sve radi.", down: "Smetnja: ", stale: "Stanje nije provjereno više od sat vremena.",
+    checked: "Zadnja provjera: ", parts: "Dijelovi usluge", outages: "Zadnji prekidi", none: "Nije bilo prekida.",
+    up: "Radi", isDown: "Ne radi", since: "od ", ongoing: "traje", days: "90 dana", today: "danas", uptime: "dostupnost",
+    names: { api: "Aplikacijsko sučelje (api.virtass.eu)", app: "Web aplikacija (app.virtass.eu)", website: "Web stranica (virtass.eu)", pages: "Stranice smještaja (adriastay.eu)" },
+    note: "Provjerava se izvana svake dvije minute. Pitanja i prijave smetnji: <a href=\"mailto:info@virtass.eu\">info@virtass.eu</a>.",
+    lang: "Jezik", noData: "Nema podataka." },
+  en: { title: "Virtass – service status", ok: "All systems working.", down: "Disruption: ", stale: "Not checked for over an hour.",
+    checked: "Last checked: ", parts: "Parts of the service", outages: "Recent outages", none: "No outages.",
+    up: "Working", isDown: "Down", since: "since ", ongoing: "ongoing", days: "90 days", today: "today", uptime: "available",
+    names: { api: "API (api.virtass.eu)", app: "Web app (app.virtass.eu)", website: "Website (virtass.eu)", pages: "Property pages (adriastay.eu)" },
+    note: "Checked from outside every two minutes. Questions and reports: <a href=\"mailto:info@virtass.eu\">info@virtass.eu</a>.",
+    lang: "Language", noData: "No data." },
+  de: { title: "Virtass – Dienststatus", ok: "Alles funktioniert.", down: "Störung: ", stale: "Seit über einer Stunde nicht geprüft.",
+    checked: "Zuletzt geprüft: ", parts: "Teile des Dienstes", outages: "Letzte Ausfälle", none: "Keine Ausfälle.",
+    up: "In Betrieb", isDown: "Ausgefallen", since: "seit ", ongoing: "andauernd", days: "90 Tage", today: "heute", uptime: "verfügbar",
+    names: { api: "API (api.virtass.eu)", app: "Web-App (app.virtass.eu)", website: "Website (virtass.eu)", pages: "Unterkunftsseiten (adriastay.eu)" },
+    note: "Wird alle zwei Minuten von außen geprüft. Fragen und Meldungen: <a href=\"mailto:info@virtass.eu\">info@virtass.eu</a>.",
+    lang: "Sprache", noData: "Keine Daten." },
+};
+const ORDER = ["api", "app", "website", "pages"];
+let lang = new URLSearchParams(location.search).get("lang") || (navigator.language || "hr").slice(0, 2);
+if (!T[lang]) lang = "en";
+let data = null;
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const pct = (x) => (x * 100).toLocaleString(lang === "en" ? "en-GB" : lang, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " %";
+const when = (iso) => new Date(iso).toLocaleString(lang === "en" ? "en-GB" : lang, { dateStyle: "medium", timeStyle: "short" });
+
+function render() {
+  const t = T[lang];
+  document.documentElement.lang = lang;
+  document.title = t.title;
+  document.querySelector(".langs").setAttribute("aria-label", t.lang);
+  document.querySelectorAll(".langs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.l === lang)));
+  document.getElementById("h-parts").textContent = t.parts;
+  document.getElementById("h-outages").textContent = t.outages;
+  document.getElementById("note").innerHTML = t.note;
+  const banner = document.getElementById("banner");
+  const parts = document.getElementById("parts");
+  parts.querySelectorAll(".part, .muted").forEach((n) => n.remove());
+  const list = document.getElementById("outages");
+  list.replaceChildren();
+  if (!data) { banner.className = "banner stale"; banner.textContent = t.noData; return; }
+
+  const stale = Date.now() - new Date(data.checked).getTime() > 60 * 60 * 1000;
+  const down = ORDER.filter((p) => data.parts[p] && !data.parts[p].up);
+  banner.className = "banner " + (stale ? "stale" : down.length ? "down" : "ok");
+  banner.textContent = stale ? t.stale : down.length ? t.down + down.map((p) => t.names[p]).join(", ") : t.ok;
+  banner.appendChild(el("small", null, t.checked + when(data.checked)));
+
+  const today = new Date(data.checked);
+  for (const p of ORDER) {
+    const s = data.parts[p];
+    if (!s) continue;
+    const box = el("div", "part");
+    const row = el("div", "row");
+    row.appendChild(el("span", null, t.names[p]));
+    row.appendChild(el("span", "state " + (s.up ? "up" : "down"), (s.up ? t.up : t.isDown) + (s.up ? "" : " · " + t.since + when(s.since))));
+    box.appendChild(row);
+    const bars = el("div", "bars");
+    let checks = 0, ok = 0;
+    for (let i = 89; i >= 0; i--) {
+      const d = new Date(today); d.setUTCDate(d.getUTCDate() - i);
+      const key = d.toISOString().slice(0, 10);
+      const day = (data.days[key] || {})[p];
+      const bar = el("span");
+      if (day && day.checks) {
+        const share = 1 - Math.min(day.down, day.checks) / day.checks;
+        checks += day.checks; ok += day.checks - Math.min(day.down, day.checks);
+        bar.className = share >= 0.999 ? "g" : share >= 0.95 ? "a" : "r";
+        bar.title = key + ": " + pct(share) + " " + t.uptime;
+      } else bar.title = key;
+      bars.appendChild(bar);
+    }
+    box.appendChild(bars);
+    const scale = el("div", "scale");
+    scale.appendChild(el("span", null, t.days));
+    scale.appendChild(el("span", null, checks ? pct(ok / checks) + " " + t.uptime : ""));
+    scale.appendChild(el("span", null, t.today));
+    box.appendChild(scale);
+    parts.appendChild(box);
+  }
+
+  if (!data.outages.length) list.appendChild(el("li", "muted", t.none));
+  for (const o of data.outages) {
+    list.appendChild(el("li", null, t.names[o.part] + ": " + when(o.start) + " – " + (o.end ? when(o.end) : t.ongoing)));
+  }
+}
+
+document.querySelectorAll(".langs button").forEach((b) => b.addEventListener("click", () => {
+  lang = b.dataset.l;
+  history.replaceState(null, "", "?lang=" + lang);
+  render();
+}));
+
+async function load() {
+  try {
+    const r = await fetch("status.json?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) data = await r.json();
+  } catch (e) { /* keep the last data */ }
+  render();
+}
+load();
+setInterval(load, 2 * 60 * 1000);
+</script>
+</body>
+</html>
